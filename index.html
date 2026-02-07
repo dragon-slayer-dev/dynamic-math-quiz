@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini Math Quest - AI Powered</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap');
+        
+        :root {
+            --primary: #6366f1;
+            --secondary: #a855f7;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+            margin: 0;
+        }
+
+        .blob {
+            position: absolute;
+            width: 400px;
+            height: 400px;
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            filter: blur(100px);
+            border-radius: 50%;
+            z-index: -1;
+            animation: move 25s infinite alternate;
+        }
+
+        @keyframes move {
+            from { transform: translate(-30%, -30%); }
+            to { transform: translate(30%, 30%); }
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.92);
+            -webkit-backdrop-filter: blur(20px);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.3);
+        }
+
+        .progress-fill {
+            transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.95); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .animate-pop { animation: popIn 0.4s ease-out forwards; }
+        
+        .loader {
+            width: 32px;
+            height: 32px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        .btn-game:active { transform: scale(0.96); }
+
+        .difficulty-btn.active {
+            outline: 3px solid var(--primary);
+            outline-offset: 2px;
+            background: white;
+            color: var(--primary);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="blob" style="top: 10%; left: 10%;"></div>
+    <div class="blob" style="bottom: 10%; right: 10%; animation-delay: -7s;"></div>
+
+    <div id="game-container" class="w-full max-w-lg glass-card rounded-[2.5rem] p-6 md:p-10 relative mx-4 transition-all duration-500 overflow-hidden">
+        
+        <!-- Header -->
+        <div id="quiz-header" class="hidden mb-6">
+            <div class="flex justify-between items-center mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-black text-indigo-600 uppercase tracking-widest" id="diff-label">Quest</span>
+                    <button onclick="speakCurrentQuestion()" class="p-2 hover:bg-indigo-100 rounded-full transition-colors" title="Read Aloud">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-indigo-600"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+                    </button>
+                </div>
+                <span class="text-xs font-black text-purple-600 uppercase tracking-widest">Score: <span id="current-score">0</span></span>
+            </div>
+            <div class="h-2 w-full bg-slate-200 rounded-full overflow-hidden">
+                <div id="progress-fill" class="progress-fill h-full bg-gradient-to-r from-indigo-500 to-purple-500 w-0"></div>
+            </div>
+        </div>
+
+        <!-- Start Screen -->
+        <div id="start-screen" class="text-center py-4 animate-pop">
+            <div class="text-7xl mb-6">✨</div>
+            <h1 class="text-4xl font-extrabold text-slate-800 mb-2">Gemini Math Quest</h1>
+            <p class="text-slate-500 mb-8 px-4 text-sm">Real-time AI generated puzzles. Choose your challenge level:</p>
+            
+            <!-- Difficulty Selection -->
+            <div class="flex gap-2 mb-8 justify-center">
+                <button onclick="setDifficulty('easy', this)" class="difficulty-btn px-4 py-2 rounded-xl bg-green-100 text-green-700 text-xs font-bold uppercase tracking-wider transition-all">Easy</button>
+                <button onclick="setDifficulty('medium', this)" class="difficulty-btn active px-4 py-2 rounded-xl bg-orange-100 text-orange-700 text-xs font-bold uppercase tracking-wider transition-all">Medium</button>
+                <button onclick="setDifficulty('hard', this)" class="difficulty-btn px-4 py-2 rounded-xl bg-red-100 text-red-700 text-xs font-bold uppercase tracking-wider transition-all">Hard</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 mb-8">
+                <div class="bg-white/50 p-4 rounded-3xl border border-white">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase mb-1">High Score</p>
+                    <div id="high-score" class="text-2xl font-black text-indigo-600">0</div>
+                </div>
+                <div class="bg-white/50 p-4 rounded-3xl border border-white">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase mb-1">AI Mode</p>
+                    <div class="text-2xl font-black text-purple-600 uppercase text-sm">Online</div>
+                </div>
+            </div>
+
+            <button onclick="startGame()" class="btn-game w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-5 rounded-3xl text-lg shadow-xl shadow-indigo-200 transition-all">
+                Start AI Adventure
+            </button>
+        </div>
+
+        <!-- Loading Screen -->
+        <div id="loading-screen" class="hidden text-center py-20 animate-pop">
+            <div class="flex flex-col items-center">
+                <div class="loader mb-6"></div>
+                <p id="loading-text" class="text-slate-700 font-bold text-xl">Generating fresh puzzles...</p>
+                <p class="text-slate-400 text-sm mt-2">Connecting to Gemini 2.5 Flash</p>
+            </div>
+        </div>
+
+        <!-- Quiz Screen -->
+        <div id="quiz-screen" class="hidden">
+            <div class="mb-8 animate-pop">
+                <h2 id="question-text" class="text-2xl font-extrabold text-slate-800 leading-tight">
+                    Preparing...
+                </h2>
+            </div>
+
+            <div id="options-container" class="space-y-3 mb-6">
+                <!-- Dynamic Options -->
+            </div>
+
+            <!-- AI Explanation Tool -->
+            <div id="explanation-area" class="hidden animate-pop">
+                <div class="bg-indigo-50 rounded-3xl p-5 border border-indigo-100">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="text-xs font-black text-indigo-600 uppercase">✨ AI Insight</span>
+                    </div>
+                    <p id="explanation-text" class="text-slate-700 text-sm leading-relaxed italic">
+                        Asking Gemini for the secret...
+                    </p>
+                </div>
+            </div>
+
+            <div id="action-bar" class="hidden mt-4 flex gap-2">
+                <button id="explain-btn" onclick="getExplanation()" class="flex-1 bg-white border-2 border-indigo-100 text-indigo-600 font-bold py-3 rounded-2xl text-sm hover:bg-indigo-50 transition-all">
+                    ✨ Explain Logic
+                </button>
+                <button id="next-btn" onclick="nextQuestion()" class="flex-1 bg-slate-800 text-white font-bold py-3 rounded-2xl text-sm hover:bg-black transition-all">
+                    Next Question →
+                </button>
+            </div>
+        </div>
+
+        <!-- Result Screen -->
+        <div id="result-screen" class="hidden animate-pop">
+            <div class="text-center mb-8">
+                <div id="result-emoji" class="text-7xl mb-4">🎉</div>
+                <h2 class="text-3xl font-black text-slate-800">Quest Complete!</h2>
+                <p class="text-slate-500 font-medium mt-1">Final Score: <span id="final-score" class="text-indigo-600">0</span></p>
+            </div>
+
+            <div class="bg-indigo-600 rounded-[2rem] p-6 text-white mb-6 relative overflow-hidden">
+                <div class="relative z-10">
+                    <p class="text-[10px] font-black uppercase tracking-widest opacity-80 mb-2">✨ AI Performance Review</p>
+                    <p id="ai-review" class="text-sm leading-relaxed font-medium">Analyzing your results...</p>
+                </div>
+                <div class="absolute -right-4 -bottom-4 text-7xl opacity-10">🤖</div>
+            </div>
+
+            <button onclick="startGame()" class="btn-game w-full bg-slate-900 text-white font-bold py-5 rounded-3xl text-lg shadow-xl mb-4">
+                Play Again
+            </button>
+            <button onclick="updateUIState('start')" class="w-full text-slate-400 font-bold hover:text-indigo-600 transition-colors">
+                Back to Dashboard
+            </button>
+        </div>
+
+    </div>
+
+    <!-- Error Toast -->
+    <div id="error-box" class="hidden fixed bottom-6 bg-red-500 text-white px-8 py-4 rounded-2xl shadow-2xl font-bold z-50 animate-pop"></div>
+
+    <script>
+        // API Configuration
+        // PASTE YOUR API KEY BETWEEN THE QUOTES BELOW
+        const apiKey = "AIzaSyDt66agxAk2OuqrRNv7n_a1-twKkyMUNAw"; 
+        
+        const textModel = "gemini-2.5-flash-preview-09-2025";
+        const ttsModel = "gemini-2.5-flash-preview-tts";
+
+        // Game State
+        let questions = [];
+        let currentIdx = 0;
+        let score = 0;
+        let selectedDifficulty = 'medium';
+        let audioContext;
+        let autoNextTimer = null;
+
+        const ui = {
+            container: document.getElementById('game-container'),
+            start: document.getElementById('start-screen'),
+            loading: document.getElementById('loading-screen'),
+            quiz: document.getElementById('quiz-screen'),
+            result: document.getElementById('result-screen'),
+            header: document.getElementById('quiz-header'),
+            qText: document.getElementById('question-text'),
+            options: document.getElementById('options-container'),
+            scoreText: document.getElementById('current-score'),
+            progress: document.getElementById('progress-fill'),
+            finalScore: document.getElementById('final-score'),
+            aiReview: document.getElementById('ai-review'),
+            explanationArea: document.getElementById('explanation-area'),
+            explanationText: document.getElementById('explanation-text'),
+            actionBar: document.getElementById('action-bar'),
+            explainBtn: document.getElementById('explain-btn'),
+            nextBtn: document.getElementById('next-btn'),
+            error: document.getElementById('error-box'),
+            highScore: document.getElementById('high-score'),
+            diffLabel: document.getElementById('diff-label')
+        };
+
+        function init() {
+            ui.highScore.innerText = localStorage.getItem('mathQuestHighScore') || 0;
+        }
+
+        function setDifficulty(level, btn) {
+            selectedDifficulty = level;
+            document.querySelectorAll('.difficulty-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
+
+        // --- GEMINI API HELPERS ---
+
+        async function callGemini(payload, model = textModel, endpoint = "generateContent") {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:${endpoint}?key=${apiKey}`;
+            for (let i = 0; i < 5; i++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) throw new Error();
+                    return await response.json();
+                } catch (e) {
+                    if (i === 4) throw e;
+                    await new Promise(r => setTimeout(r, Math.pow(2, i) * 1000));
+                }
+            }
+        }
+
+        // --- FEATURES ---
+
+        async function fetchQuestions() {
+            if (!apiKey) {
+                showError("API Key is missing. Check index.html script tags.");
+                throw new Error("Missing API Key");
+            }
+
+            let context = "";
+            if(selectedDifficulty === 'easy') context = "Focus on basic addition, subtraction, and single-digit multiplication.";
+            else if(selectedDifficulty === 'medium') context = "Focus on fractions, percentages, two-digit multiplication, and simple word problems.";
+            else if(selectedDifficulty === 'hard') context = "Focus on algebra, geometry, exponents, and complex logic puzzles.";
+
+            const payload = {
+                contents: [{ parts: [{ text: `Generate 10 random math problems for ${selectedDifficulty} difficulty. ${context} Return JSON array of objects with 'question', 'options' (array of 4), and 'answer' (index 0-3).` }] }],
+                systemInstruction: { parts: [{ text: "Respond ONLY with a valid JSON array. No markdown, no prose." }] },
+                generationConfig: { responseMimeType: "application/json" }
+            };
+            const result = await callGemini(payload);
+            return JSON.parse(result.candidates[0].content.parts[0].text);
+        }
+
+        async function getExplanation() {
+            if (autoNextTimer) {
+                clearTimeout(autoNextTimer);
+                autoNextTimer = null;
+                ui.nextBtn.innerText = "Next Question →";
+            }
+
+            ui.explanationArea.classList.remove('hidden');
+            ui.explanationText.innerText = "✨ Consulting the AI oracle...";
+            ui.explainBtn.disabled = true;
+
+            const q = questions[currentIdx];
+            const payload = {
+                contents: [{ parts: [{ text: `Explain step-by-step how to solve this math problem: "${q.question}". The correct answer is "${q.options[q.answer]}". Provide a simple 1-2 sentence explanation. Do NOT use any special formatting like bolding or asterisks (**). Return plain text only.` }] }]
+            };
+
+            try {
+                const result = await callGemini(payload);
+                let rawText = result.candidates[0].content.parts[0].text;
+                ui.explanationText.innerText = rawText.replace(/\*/g, '');
+            } catch (e) {
+                ui.explanationText.innerText = "Sorry, even the AI got stumped on that explanation!";
+            }
+        }
+
+        async function getPerformanceReview() {
+            const payload = {
+                contents: [{ parts: [{ text: `The user just finished a 10-question math quiz on ${selectedDifficulty} difficulty and scored ${score}/100. Write a 2-sentence performance review that is highly encouraging and mentions one specific tip for improving in math. Do NOT use asterisks or bolding.` }] }]
+            };
+            try {
+                const result = await callGemini(payload);
+                ui.aiReview.innerText = result.candidates[0].content.parts[0].text.replace(/\*/g, '');
+            } catch (e) {
+                ui.aiReview.innerText = "Great job finishing the quest! Practice makes perfect.";
+            }
+        }
+
+        async function speakCurrentQuestion() {
+            const text = questions[currentIdx].question;
+            const payload = {
+                contents: [{ parts: [{ text: `Say clearly: ${text}` }] }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Puck" } } }
+                }
+            };
+
+            try {
+                const result = await callGemini(payload, ttsModel);
+                const audioData = result.candidates[0].content.parts[0].inlineData.data;
+                playPCM(audioData);
+            } catch (e) {
+                showError("Audio currently unavailable.");
+            }
+        }
+
+        // --- AUDIO HELPERS ---
+
+        function playPCM(base64Data) {
+            const binaryString = atob(base64Data);
+            const len = binaryString.length;
+            const bytes = new Int16Array(len / 2);
+            for (let i = 0; i < len; i += 2) {
+                bytes[i / 2] = binaryString.charCodeAt(i) | (binaryString.charCodeAt(i + 1) << 8);
+            }
+
+            if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+            const audioBuffer = audioContext.createBuffer(1, bytes.length, 24000);
+            const channelData = audioBuffer.getChannelData(0);
+            for (let i = 0; i < bytes.length; i++) {
+                channelData[i] = bytes[i] / 32768;
+            }
+
+            const source = audioContext.createBufferSource();
+            source.buffer = audioBuffer;
+            source.connect(audioContext.destination);
+            source.start();
+        }
+
+        // --- GAME LOGIC ---
+
+        async function startGame() {
+            score = 0;
+            currentIdx = 0;
+            ui.scoreText.innerText = '0';
+            ui.diffLabel.innerText = `${selectedDifficulty} quest`;
+            updateUIState('loading');
+            
+            try {
+                questions = await fetchQuestions();
+                showQuestion();
+                updateUIState('quiz');
+            } catch (e) {
+                updateUIState('start');
+            }
+        }
+
+        function showQuestion() {
+            if (autoNextTimer) clearTimeout(autoNextTimer);
+            autoNextTimer = null;
+
+            const q = questions[currentIdx];
+            ui.qText.innerText = q.question;
+            ui.progress.style.width = `${((currentIdx + 1) / questions.length) * 100}%`;
+            ui.explanationArea.classList.add('hidden');
+            ui.actionBar.classList.add('hidden');
+            ui.explainBtn.disabled = false;
+            ui.nextBtn.innerText = "Next Question →";
+
+            ui.options.innerHTML = '';
+            const colors = ['bg-rose-500', 'bg-amber-500', 'bg-emerald-500', 'bg-indigo-500'];
+
+            q.options.forEach((opt, i) => {
+                const btn = document.createElement('button');
+                btn.className = `${colors[i]} text-white font-bold py-4 px-6 rounded-2xl w-full text-left transition-all btn-game flex justify-between items-center shadow-lg`;
+                btn.innerHTML = `<span>${opt}</span> <span class="text-[10px] opacity-40">#${i+1}</span>`;
+                btn.onclick = () => checkAnswer(i, btn);
+                ui.options.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(choice, btn) {
+            const correct = questions[currentIdx].answer;
+            const allBtns = ui.options.querySelectorAll('button');
+            allBtns.forEach(b => b.disabled = true);
+
+            if (choice === correct) {
+                score += 10;
+                ui.scoreText.innerText = score;
+                btn.classList.add('ring-4', 'ring-white', 'scale-105', 'z-10');
+                btn.innerHTML = `<span>${btn.innerText}</span> <span>✨ Correct!</span>`;
+            } else {
+                btn.classList.add('opacity-40', 'grayscale');
+                allBtns[correct].classList.add('ring-4', 'ring-emerald-300', 'scale-105', 'z-10');
+                allBtns[correct].innerHTML += ` <span>✅</span>`;
+            }
+
+            ui.actionBar.classList.remove('hidden');
+
+            autoNextTimer = setTimeout(() => {
+                nextQuestion();
+            }, 1500);
+        }
+
+        function nextQuestion() {
+            if (autoNextTimer) clearTimeout(autoNextTimer);
+            autoNextTimer = null;
+
+            currentIdx++;
+            if (currentIdx < questions.length) {
+                showQuestion();
+            } else {
+                finishGame();
+            }
+        }
+
+        async function finishGame() {
+            updateUIState('result');
+            ui.finalScore.innerText = score;
+            
+            const highKey = `mathQuestHighScore_${selectedDifficulty}`;
+            const high = parseInt(localStorage.getItem(highKey) || 0);
+            if (score > high) {
+                localStorage.setItem(highKey, score);
+            }
+            
+            ui.highScore.innerText = Math.max(score, high);
+            await getPerformanceReview();
+        }
+
+        function updateUIState(state) {
+            ui.start.classList.toggle('hidden', state !== 'start');
+            ui.loading.classList.toggle('hidden', state !== 'loading');
+            ui.quiz.classList.toggle('hidden', state !== 'quiz');
+            ui.result.classList.toggle('hidden', state !== 'result');
+            ui.header.classList.toggle('hidden', state !== 'quiz');
+        }
+
+        function showError(m) {
+            ui.error.innerText = m;
+            ui.error.classList.remove('hidden');
+            setTimeout(() => ui.error.classList.add('hidden'), 4000);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
